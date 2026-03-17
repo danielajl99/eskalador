@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Escalar imágenes</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=VT323&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+
+:root{
+  --bg:    #02020b;
+  --s1:    #06060f;
+  --s2:    #0a0a18;
+  --line:  #14142a;
+  --acc:   #0099cc;
+  --glow:  rgba(0,153,204,.2);
+  --dim:   #2a2a50;
+  --txt:   #a0acc8;
+  --faint: #444;
+  --mono:  'IBM Plex Mono',monospace;
+  --vt:    'VT323',monospace;
+}
+
+html,body{min-height:100vh;background:var(--bg);color:var(--txt);font-family:var(--mono);overflow-x:hidden}
+
+/* ── HEADER ── */
+header{
+  height:48px;padding:0 32px;
+  display:flex;align-items:center;
+  border-bottom:1px solid var(--line);
+  background:var(--bg);
+  position:sticky;top:0;z-index:100;
+}
+.tag{font-size:10px;letter-spacing:.16em;color:var(--dim);text-transform:uppercase}
+
+/* ── MAIN ── */
+main{max-width:660px;margin:0 auto;padding:52px 24px 80px}
+
+h1{
+  font-family:var(--vt);
+  font-size:clamp(52px,8vw,90px);
+  line-height:.95;
+  letter-spacing:.04em;
+  color:#00d4ff;
+  text-shadow:
+    0 0 10px #00d4ff,
+    0 0 30px rgba(0,212,255,.6),
+    0 0 60px rgba(0,180,255,.3);
+  margin-bottom:10px;
+}
+.sub{font-size:11px;color:var(--dim);letter-spacing:.1em;margin-bottom:48px}
+
+/* ── DROP ── */
+.drop{
+  border:1px solid var(--line);background:var(--s1);
+  padding:44px 24px;text-align:center;cursor:pointer;
+  position:relative;
+  transition:border-color .2s,box-shadow .2s;
+}
+.drop input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.drop:hover,.drop.over{
+  border-color:var(--acc);
+  box-shadow:0 0 20px var(--glow),inset 0 0 20px var(--glow);
+}
+.drop-icon{font-size:36px;color:var(--acc);text-shadow:0 0 10px var(--acc);margin-bottom:10px;display:block}
+.drop-txt{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--txt);margin-bottom:4px}
+.drop-hint{font-size:11px;color:var(--dim);letter-spacing:.06em}
+
+/* ── SECTION ── */
+.sec{font-size:9px;letter-spacing:.2em;color:var(--dim);text-transform:uppercase;
+  display:flex;align-items:center;gap:8px;margin:28px 0 12px}
+.sec::after{content:'';flex:1;height:1px;background:var(--line)}
+
+/* ── FILE LIST ── */
+.flist{display:none;flex-direction:column;gap:1px;margin-bottom:4px}
+.flist.on{display:flex}
+.fitem{
+  background:var(--s1);border:1px solid var(--line);
+  padding:8px 12px;display:flex;align-items:center;gap:10px;font-size:11px;
+}
+.fthumb{width:32px;height:32px;object-fit:cover;flex-shrink:0;filter:saturate(.3)}
+.fname{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fdims{color:var(--acc);flex-shrink:0}
+.fsize{color:var(--dim);flex-shrink:0}
+.frm{background:none;border:none;color:var(--dim);font-size:16px;cursor:pointer;padding:0 2px;transition:color .15s}
+.frm:hover{color:var(--acc)}
+.fl-head{display:flex;justify-content:space-between;font-size:10px;letter-spacing:.12em;color:var(--dim);text-transform:uppercase;margin-bottom:8px}
+.fl-head em{font-style:normal;color:var(--acc)}
+.btn-clr{background:none;border:1px solid var(--line);color:var(--dim);font-family:var(--mono);font-size:10px;letter-spacing:.1em;padding:3px 8px;cursor:pointer;transition:all .15s}
+.btn-clr:hover{border-color:var(--acc);color:var(--acc)}
+
+/* ── CONTROLS ── */
+.cpanel{display:none}
+.cpanel.on{display:block}
+.row{display:flex;gap:10px;margin-bottom:10px;flex-wrap:wrap}
+
+input[type=number]{
+  background:var(--s2);border:1px solid var(--line);
+  color:var(--txt);font-family:var(--mono);font-size:13px;
+  padding:8px 10px;outline:none;flex:1;min-width:80px;
+  transition:border-color .15s;
+}
+input[type=number]:focus{border-color:var(--acc)}
+input[type=number]::placeholder{color:var(--dim)}
+
+.seg{display:flex}
+.sbtn{
+  flex:1;padding:8px 0;
+  font-family:var(--mono);font-size:12px;letter-spacing:.08em;
+  background:var(--s2);border:1px solid var(--line);color:var(--dim);cursor:pointer;transition:all .15s;
+}
+.sbtn:not(:last-child){border-right:none}
+.sbtn.on{background:rgba(0,153,204,.1);border-color:var(--acc);color:var(--acc)}
+.sbtn:hover:not(.on){color:var(--txt)}
+
+.fbtn{
+  flex:1;padding:8px 0;
+  font-family:var(--mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;
+  background:var(--s2);border:1px solid var(--line);color:var(--dim);cursor:pointer;transition:all .15s;
+}
+.fbtn small{display:block;font-size:9px;color:var(--faint);margin-top:2px}
+.fbtn.on{border-color:var(--acc);color:var(--acc);background:rgba(0,153,204,.07)}
+.fbtn:hover:not(.on){color:var(--txt)}
+
+.lockrow{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--dim)}
+.lockrow input[type=checkbox]{accent-color:var(--acc);cursor:pointer}
+.lockrow label{cursor:pointer}
+
+.clbl{font-size:9px;letter-spacing:.18em;text-transform:uppercase;color:var(--dim);margin-bottom:6px}
+
+input[type=range]{width:100%;accent-color:var(--acc);cursor:pointer;margin-top:4px}
+
+/* ── RUN ── */
+.runbtn{
+  width:100%;margin-top:20px;padding:14px;
+  font-family:var(--vt);font-size:26px;letter-spacing:.16em;text-transform:uppercase;
+  background:transparent;color:var(--acc);
+  border:1px solid var(--acc);cursor:pointer;
+  text-shadow:0 0 10px var(--acc);
+  box-shadow:0 0 14px var(--glow),inset 0 0 14px var(--glow);
+  transition:box-shadow .2s,background .2s;
+}
+.runbtn:hover:not(:disabled){
+  background:rgba(0,153,204,.08);
+  box-shadow:0 0 26px var(--glow),inset 0 0 26px var(--glow);
+}
+.runbtn:disabled{opacity:.25;cursor:not-allowed;box-shadow:none;text-shadow:none}
+
+/* ── PROGRESS ── */
+.prog{display:none;margin-top:16px}
+.prog.on{display:block}
+.prog-row{display:flex;justify-content:space-between;font-size:10px;color:var(--dim);letter-spacing:.1em;margin-bottom:6px}
+.prog-track{height:1px;background:var(--line)}
+.prog-fill{height:100%;background:var(--acc);box-shadow:0 0 6px var(--acc);transition:width .3s;width:0%}
+
+/* ── RESULTS ── */
+.results{display:none;margin-top:24px}
+.results.on{display:block}
+.ritems{border:1px solid var(--line)}
+.ritem{padding:8px 12px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px;font-size:11px}
+.ritem:last-child{border-bottom:none}
+.rthumb{width:28px;height:28px;object-fit:cover;flex-shrink:0;filter:saturate(.3)}
+.rname{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--txt)}
+.rold{color:var(--dim)}
+.rarr{color:var(--dim);padding:0 4px}
+.rnew{color:var(--acc)}
+.rsz{color:var(--dim)}
+
+.dlbtn{
+  display:flex;align-items:center;justify-content:center;
+  width:100%;margin-top:10px;padding:12px;
+  font-family:var(--vt);font-size:20px;letter-spacing:.14em;text-transform:uppercase;
+  border:1px solid var(--acc);color:var(--acc);background:transparent;cursor:pointer;
+  transition:background .15s;
+}
+.dlbtn:hover{background:rgba(0,153,204,.1)}
+
+/* ── FOOTER ── */
+footer{
+  border-top:1px solid var(--line);
+  padding:16px 36px;
+  font-size:10px;letter-spacing:.12em;color:var(--dim);text-transform:uppercase;
+  text-align:center;
+}
+footer a{color:var(--acc);text-decoration:none}
+footer a:hover{text-decoration:underline}
+
+/* ── TOAST ── */
+.toast{
+  position:fixed;bottom:24px;left:50%;
+  transform:translateX(-50%) translateY(10px);
+  background:var(--s2);border:1px solid var(--line);
+  font-size:11px;letter-spacing:.1em;padding:8px 18px;
+  opacity:0;transition:opacity .2s,transform .2s;z-index:9997;pointer-events:none;white-space:nowrap;
+}
+.toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+.toast.err{border-color:var(--acc);color:var(--acc)}
+.toast.ok{color:var(--acc)}
+
+@media(max-width:520px){
+  header{padding:0 16px}
+  main{padding:40px 16px 60px}
+  footer{padding:14px 16px}
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="tag"></div>
+</header>
+
+<main>
+  <h1>ESKALADOR DE IMAGENES</h1>
+  <p class="sub">// para escalar imágenes en diferentes formatos</p>
+
+  <!-- DROP -->
+  <div class="drop" id="drop">
+    <input type="file" id="fileInput" multiple accept="image/*,.zip">
+    <span class="drop-icon">⊕</span>
+    <div class="drop-txt">Arrastra imágenes o un .zip</div>
+    <div class="drop-hint">JPG · PNG · WebP</div>
+  </div>
+
+  <!-- FILE LIST -->
+  <div id="fileWrap" style="display:none">
+    <div class="sec">archivos</div>
+    <div class="fl-head">
+      <span><em id="fileCount">0</em> archivo(s)</span>
+      <button class="btn-clr" id="clearBtn">✕ limpiar</button>
+    </div>
+    <div class="flist on" id="fileItems"></div>
+  </div>
+
+  <!-- CONTROLS -->
+  <div class="cpanel" id="cpanel">
+
+    <div class="sec">dimensiones</div>
+
+    <div class="row">
+      <div style="flex:0 0 auto">
+        <div class="clbl">Unidad</div>
+        <div class="seg">
+          <button class="sbtn on" id="btnPx" onclick="setUnit('px')">px</button>
+          <button class="sbtn" id="btnCm" onclick="setUnit('cm')">cm</button>
+        </div>
+      </div>
+      <div style="flex:1">
+        <div class="clbl">Ancho</div>
+        <input type="number" id="wi" placeholder="—" min="1">
+      </div>
+      <div style="flex:1">
+        <div class="clbl">Alto</div>
+        <input type="number" id="hi" placeholder="—" min="1">
+      </div>
+    </div>
+
+    <div class="row" id="dpiRow" style="display:none">
+      <div style="flex:1">
+        <div class="clbl">DPI</div>
+        <input type="number" id="dpi" value="96" min="72" max="600">
+      </div>
+    </div>
+
+    <div class="lockrow" style="margin-bottom:16px">
+      <input type="checkbox" id="lock" checked>
+      <label for="lock">Mantener proporción</label>
+    </div>
+
+    <div class="sec">formato</div>
+
+    <div class="row">
+      <button class="fbtn on" data-fmt="png" onclick="setFmt('png')">PNG</button>
+      <button class="fbtn" data-fmt="jpeg" onclick="setFmt('jpeg')">JPEG</button>
+      <button class="fbtn" data-fmt="webp" onclick="setFmt('webp')">WebP</button>
+    </div>
+
+    <div id="qualG" style="display:none;margin-top:4px">
+      <div class="clbl">Calidad — <span id="qualVal">95</span>%</div>
+      <input type="range" id="qualR" min="1" max="100" value="95"
+        oninput="document.getElementById('qualVal').textContent=this.value">
+    </div>
+
+    <button class="runbtn" id="runBtn" disabled onclick="run()">▶ Escalar</button>
+  </div>
+
+  <!-- PROGRESS -->
+  <div class="prog" id="progW">
+    <div class="prog-row"><span id="progTxt">Procesando…</span><span id="progPct">0%</span></div>
+    <div class="prog-track"><div class="prog-fill" id="progF"></div></div>
+  </div>
+
+  <!-- RESULTS -->
+  <div class="results" id="resW">
+    <div class="sec"><em id="resN" style="color:var(--acc)">0</em>&nbsp;procesada(s)</div>
+    <div class="ritems" id="resItems"></div>
+    <button class="dlbtn" id="dlBtn" onclick="downloadAll()">↓ Descargar</button>
+  </div>
+
+</main>
+
+<footer>
+  © 2026 <a href="https://github.com/danielajl99" target="_blank">danielajl99</a>
+</footer>
+
+<div class="toast" id="toast"></div>
+<canvas id="cvs" style="display:none"></canvas>
+
+<script>
+let files=[], fmt='png', unit='px', done=[];
+const cvs=document.getElementById('cvs'), ctx=cvs.getContext('2d',{willReadFrequently:true});
+
+const drop=document.getElementById('drop'), fi=document.getElementById('fileInput');
+drop.addEventListener('dragover',e=>{e.preventDefault();drop.classList.add('over')});
+drop.addEventListener('dragleave',()=>drop.classList.remove('over'));
+drop.addEventListener('drop',e=>{e.preventDefault();drop.classList.remove('over');go(e.dataTransfer.files)});
+fi.addEventListener('change',()=>{go(fi.files);fi.value=''});
+
+async function go(raw){
+  const arr=Array.from(raw),add=[];
+  for(const f of arr){
+    if(f.name.toLowerCase().endsWith('.zip')) add.push(...await unzip(f));
+    else if(f.type.startsWith('image/')) add.push(f);
+  }
+  if(!add.length){toast('Sin imágenes válidas','err');return}
+  for(const f of add) await addFile(f);
+  render();
+  document.getElementById('cpanel').classList.add('on');
+  document.getElementById('runBtn').disabled=false;
+}
+
+async function unzip(zf){
+  const z=await JSZip.loadAsync(zf),out=[],ex=['jpg','jpeg','png','gif','webp','bmp','tiff'];
+  for(const[p,e] of Object.entries(z.files)){
+    if(e.dir) continue;
+    const ext=p.split('.').pop().toLowerCase();
+    if(!ex.includes(ext)) continue;
+    const b=await e.async('blob');
+    out.push(new File([b],p.split('/').pop(),{type:`image/${ext==='jpg'?'jpeg':ext}`}));
+  }
+  return out;
+}
+
+async function addFile(f){
+  return new Promise(r=>{
+    const url=URL.createObjectURL(f),img=new Image();
+    img.onload=()=>{files.push({name:f.name,file:f,url,w:img.naturalWidth,h:img.naturalHeight});r()};
+    img.src=url;
+  });
+}
+
+function render(){
+  document.getElementById('fileCount').textContent=files.length;
+  document.getElementById('fileWrap').style.display=files.length?'block':'none';
+  document.getElementById('fileItems').innerHTML=files.map((f,i)=>`
+    <div class="fitem">
+      <img class="fthumb" src="${f.url}">
+      <div class="fname">${f.name}</div>
+      <div class="fdims">${f.w}×${f.h}</div>
+      <div class="fsize">${fmtB(f.file.size)}</div>
+      <button class="frm" onclick="rm(${i})">×</button>
+    </div>`).join('');
+}
+
+function rm(i){URL.revokeObjectURL(files[i].url);files.splice(i,1);render();if(!files.length)reset()}
+document.getElementById('clearBtn').addEventListener('click',()=>{files.forEach(f=>URL.revokeObjectURL(f.url));files=[];render();reset()});
+function reset(){document.getElementById('cpanel').classList.remove('on');document.getElementById('resW').classList.remove('on');document.getElementById('runBtn').disabled=true}
+
+function setUnit(u){
+  unit=u;
+  document.getElementById('btnPx').classList.toggle('on',u==='px');
+  document.getElementById('btnCm').classList.toggle('on',u==='cm');
+  document.getElementById('dpiRow').style.display=u==='cm'?'flex':'none';
+  document.getElementById('wi').value='';document.getElementById('hi').value='';
+}
+function setFmt(f){
+  fmt=f;
+  document.querySelectorAll('.fbtn').forEach(b=>b.classList.toggle('on',b.dataset.fmt===f));
+  document.getElementById('qualG').style.display=f!=='png'?'block':'none';
+}
+
+const wi=document.getElementById('wi'), hi=document.getElementById('hi');
+wi.addEventListener('input',()=>{if(!document.getElementById('lock').checked||!wi.value||!files.length)return;hi.value=Math.round(+wi.value/(files[0].w/files[0].h))||''});
+hi.addEventListener('input',()=>{if(!document.getElementById('lock').checked||!hi.value||!files.length)return;wi.value=Math.round(+hi.value*(files[0].w/files[0].h))||''});
+
+async function run(){
+  const wv=+wi.value, hv=+hi.value;
+  if(!wv&&!hv){toast('Introduce al menos una dimensión','err');return}
+  const dpi=+document.getElementById('dpi').value||96;
+  const q=+document.getElementById('qualR').value/100;
+  const lock=document.getElementById('lock').checked;
+  const c2p=cm=>Math.round(cm*dpi/2.54);
+  let tw=unit==='cm'?(wv?c2p(wv):0):wv;
+  let th=unit==='cm'?(hv?c2p(hv):0):hv;
+  done=[];
+  document.getElementById('progW').classList.add('on');
+  document.getElementById('resW').classList.remove('on');
+  document.getElementById('runBtn').disabled=true;
+  for(let i=0;i<files.length;i++){
+    const f=files[i];
+    upd(i,files.length);
+    let nw=tw, nh=th;
+    if(lock){const r=f.w/f.h;if(nw&&!nh)nh=Math.round(nw/r);else if(nh&&!nw)nw=Math.round(nh*r);else if(nw&&nh){const s=Math.min(nw/f.w,nh/f.h);nw=Math.round(f.w*s);nh=Math.round(f.h*s)}}
+    else{if(!nw)nw=f.w;if(!nh)nh=f.h}
+    const blob=await scale(f,nw,nh,fmt,q);
+    const url=URL.createObjectURL(blob);
+    const ext=fmt==='jpeg'?'jpg':fmt;
+    const base=f.name.replace(/\.[^.]+$/,'');
+    done.push({name:`${base}_${nw}x${nh}.${ext}`,blob,ow:f.w,oh:f.h,nw,nh,url});
+    await new Promise(r=>setTimeout(r,8));
+  }
+  upd(files.length,files.length);
+  setTimeout(()=>document.getElementById('progW').classList.remove('on'),600);
+  showRes();
+  document.getElementById('runBtn').disabled=false;
+}
+
+async function scale(f,nw,nh,fmt,q){
+  return new Promise(r=>{
+    const img=new Image();
+    img.onload=()=>{
+      cvs.width=nw;cvs.height=nh;
+      const sw=img.naturalWidth,sh=img.naturalHeight;
+      if(nw<sw*.5||nh<sh*.5){
+        const tmp=document.createElement('canvas');let cw=sw,ch=sh;
+        tmp.width=cw;tmp.height=ch;tmp.getContext('2d').drawImage(img,0,0,cw,ch);
+        while(cw*.5>nw||ch*.5>nh){
+          cw=Math.max(Math.round(cw*.5),nw);ch=Math.max(Math.round(ch*.5),nh);
+          const s=document.createElement('canvas');s.width=cw;s.height=ch;
+          const sc=s.getContext('2d');sc.imageSmoothingEnabled=true;sc.imageSmoothingQuality='high';
+          sc.drawImage(tmp,0,0,cw,ch);tmp.width=cw;tmp.height=ch;tmp.getContext('2d').drawImage(s,0,0);
+        }
+        ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.drawImage(tmp,0,0,nw,nh);
+      } else {ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.drawImage(img,0,0,nw,nh)}
+      const mime=fmt==='png'?'image/png':fmt==='webp'?'image/webp':'image/jpeg';
+      cvs.toBlob(b=>r(b),mime,fmt==='png'?undefined:q);
+    };
+    img.src=f.url;
+  });
+}
+
+function showRes(){
+  document.getElementById('resN').textContent=done.length;
+  document.getElementById('resItems').innerHTML=done.map(p=>`
+    <div class="ritem">
+      <img class="rthumb" src="${p.url}">
+      <div class="rname">${p.name}</div>
+      <span class="rold">${p.ow}×${p.oh}</span>
+      <span class="rarr">→</span>
+      <span class="rnew">${p.nw}×${p.nh}</span>
+      <span class="rsz">${fmtB(p.blob.size)}</span>
+    </div>`).join('');
+  document.getElementById('dlBtn').textContent=done.length===1?`↓ ${done[0].name}`:'↓ Descargar todo (.zip)';
+  document.getElementById('resW').classList.add('on');
+}
+
+async function downloadAll(){
+  if(done.length===1){const a=document.createElement('a');a.href=done[0].url;a.download=done[0].name;a.click();return}
+  const z=new JSZip();
+  for(const p of done) z.file(p.name,p.blob);
+  const b=await z.generateAsync({type:'blob'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='scaled.zip';a.click();
+  toast(`${done.length} imágenes descargadas`,'ok');
+}
+
+function upd(d,t){
+  const p=Math.round(d/t*100);
+  document.getElementById('progF').style.width=p+'%';
+  document.getElementById('progPct').textContent=p+'%';
+  document.getElementById('progTxt').textContent=d<t?'Procesando…':'Listo';
+}
+function fmtB(b){if(b<1024)return b+' B';if(b<1048576)return(b/1024).toFixed(1)+' KB';return(b/1048576).toFixed(1)+' MB'}
+let tt;
+function toast(msg,type=''){const t=document.getElementById('toast');t.textContent=msg;t.className=`toast on ${type}`;clearTimeout(tt);tt=setTimeout(()=>t.className='toast',2800)}
+</script>
+</body>
+</html>
